@@ -245,6 +245,9 @@ h1{font-weight:800;font-size:clamp(25px,7vw,34px);margin-top:20px}
   .role{transition:none}
   .reader[data-state="reading"] .led{animation:none}
 }
+.xf label{display:block;margin-bottom:10px;font-size:13px}
+.xf input,.xf select,.xf textarea{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;border:1.5px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink)}
+.xdoc{border:1.5px solid var(--line);border-radius:6px;padding:10px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 
 <div class="wrap">
@@ -324,6 +327,9 @@ h1{font-weight:800;font-size:clamp(25px,7vw,34px);margin-top:20px}
       <button type="button" data-t="rx" aria-selected="false"><i>💊</i>Аптека</button>
       <button type="button" data-t="labs" aria-selected="false"><i>🧪</i>Анализы</button>
       <button type="button" data-t="chat" aria-selected="false"><i>💬</i>Чат</button>
+      <button type="button" data-t="scan" aria-selected="false" hidden><i>📡</i>Сканировать</button>
+      <button type="button" data-t="beings" aria-selected="false" hidden><i>🗂️</i>Существа</button>
+      <button type="button" data-t="certs" aria-selected="false"><i>📄</i>Справки</button>
       <button type="button" data-t="set" aria-selected="false"><i>⚙️</i>Настройки</button>
     </nav>
     <div class="main">
@@ -364,6 +370,31 @@ h1{font-weight:800;font-size:clamp(25px,7vw,34px);margin-top:20px}
     </div>
     <div class="pane" id="p-rx" hidden><div class="panel2" id="rxForm"><h2 class="sect-title">Выписать рецепт</h2><select id="rxPat" aria-label="Пациент"></select><select id="rxMed" aria-label="Лекарство"></select><button class="btn primary" id="rxAdd" type="button">Выписать</button></div><div class="panel2"><h2 class="sect-title">Рецепты</h2><div id="rxList"></div></div></div>
     <div class="pane" id="p-labs" hidden><div class="panel2" id="labForm"><h2 class="sect-title">Заказать</h2><select id="labKind" aria-label="Что нужно"></select><button class="btn primary" id="labReq" type="button">Заказать</button></div><div class="panel2"><h2 class="sect-title">Анализы и справки</h2><div id="labList"></div></div></div>
+    <div class="pane" id="p-scan" hidden><div class="panel2 xf"><h2 class="sect-title">Сканирование</h2>
+      <div id="scOff"><p class="hint">Подключи провод к сканеру.</p><button type="button" class="btn" id="scPlug">🔌 Я подключил</button></div>
+      <div id="scOn" hidden><p class="hint">✅ Провод подключён</p>
+      <label>Какое существо<input id="scName" maxlength="40"></label>
+      <label>Номер существа<input id="scNum" maxlength="12"></label>
+      <label>Опасность<select id="scLv"><option>н (0%)</option><option>н.о (15%–20%)</option><option>о (45%–50%)</option><option>о.о (90%–100%)</option></select></label>
+      <button type="button" class="btn primary" id="scSend">Отправить архивариусу</button></div>
+      <p class="hint" id="scMsg" role="status"></p></div></div>
+    <div class="pane" id="p-beings" hidden>
+      <div class="panel2 xf" id="arForm"><h2 class="sect-title">Документ о существе</h2>
+      <label>Номер существа<input id="arNum" maxlength="12"></label>
+      <label>Опасность существа<select id="arLv"><option>н (0%)</option><option>н.о (15%–20%)</option><option>о (45%–50%)</option><option>о.о (90%–100%)</option></select></label>
+      <label>Характеристики существа<textarea id="arText" rows="5" maxlength="1000"></textarea></label>
+      <label>Подпись архивариуса<input id="arSign" maxlength="30"></label>
+      <button type="button" class="btn primary" id="arSave">Сохранить документ</button>
+      <p class="hint" id="arMsg" role="status"></p></div>
+      <div class="panel2"><h2 class="sect-title">Архив</h2><div id="arList"></div></div></div>
+    <div class="pane" id="p-certs" hidden>
+      <div class="panel2 xf" id="ceForm"><h2 class="sect-title">Выписать справку</h2>
+      <label>Кому<select id="cePat"></select></label>
+      <label>Вид<select id="ceKind"><option>Справка о сканировании</option><option>Справка о допуске</option><option>Справка о заражении</option><option>Справка о здоровье</option></select></label>
+      <label>Текст<textarea id="ceText" rows="3" maxlength="300"></textarea></label>
+      <button type="button" class="btn primary" id="ceSave">Выписать</button>
+      <p class="hint" id="ceMsg" role="status"></p></div>
+      <div class="panel2"><h2 class="sect-title">Справки</h2><div id="ceList"></div></div></div>
     <div class="pane" id="p-chat" hidden><div class="panel2"><div class="chatbox" id="chatBox"></div><div class="noterow"><input id="chatIn" maxlength="200" placeholder="Сообщение" enterkeyhint="send"><button class="btn primary" id="chatSend" type="button">Отправить</button></div></div></div>
     <div class="pane" id="p-set" hidden><div class="panel2"><h2 class="sect-title">Тема</h2><div class="seg" id="themeSeg"></div><h2 class="sect-title" style="margin-top:16px">Цвет акцента</h2><div class="accs" id="accSeg"></div></div></div>
     <div class="pane" id="p-wards" hidden><p class="hint" id="wardMsg" aria-live="polite"></p><div class="wards" id="wards"></div></div>
@@ -772,7 +803,7 @@ var FIREBASE_CONFIG = {
       b.setAttribute('aria-selected',String(k===t));$('p-'+k).hidden=k!==t;
     });
   }
-  $('tabs').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(!b)return;var t=b.getAttribute('data-t');showTab(t);if(t==='wards')openWards();if(t==='chat'||t==='labs'||t==='rx')renderAll();if(t==='set')renderSet()});
+  $('tabs').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(!b)return;var t=b.getAttribute('data-t');showTab(t);if(t==='wards')openWards();if(t==='chat'||t==='labs'||t==='rx'||t==='beings'||t==='certs')renderAll();if(t==='set')renderSet()});
   $('bookBtn').addEventListener('click',function(){
     if(!selTime||booking||!sess||sess.role.name!=='Человек')return;
     var a={doc:selDoc.id,docName:selDoc.name,spec:selDoc.spec,day:selDay,time:selTime,patient:pid,patientName:sess.name,why:$('why').value.trim().slice(0,60)};
@@ -812,7 +843,7 @@ var FIREBASE_CONFIG = {
   applyLook();
 
   /* ===== аптека, анализы, чат ===== */
-  var DATA={chat:[],labs:[],rx:[],react:[]},DOCS=['Доктор','Врач'],KINDS=['Общий анализ крови','Анализ мочи','Рентген','Справка о здоровье'],MEDS=['Парацетамол','Ибупрофен','Активированный уголь','Витамин C','Сироп от кашля','Пластырь'];
+  var DATA={chat:[],labs:[],rx:[],react:[],creatures:[],certs:[]},DOCS=['Доктор','Врач'],KINDS=['Общий анализ крови','Анализ мочи','Рентген','Справка о здоровье'],MEDS=['Парацетамол','Ибупрофен','Активированный уголь','Витамин C','Сироп от кашля','Пластырь'];
   function put(n,o){
     var id=pid+'_'+Date.now();o.t=Date.now();
     if(shared())return db.doc(n+'/'+id).set(o);
@@ -910,9 +941,62 @@ var FIREBASE_CONFIG = {
       box.appendChild(d);
     });
   }
-  function renderAll(){renderChat();renderLabs();renderRx()}
+  function renderAll(){renderChat();renderLabs();renderRx();renderExtra()}
+  var arEdit=null;
+  function isRole(r){return !!sess&&sess.role.name===r}
+  function card(list,text){var d=el('div','xdoc',text);$(list).appendChild(d);return d}
+  function renderExtra(){
+    if(!sess)return;
+    $('arForm').hidden=!isRole('Архивариус');$('ceForm').hidden=!isRole('Сканировщик');
+    $('arList').textContent='';$('ceList').textContent='';
+    DATA.creatures.slice().sort(function(a,b){return b.t-a.t}).forEach(function(c){
+      var d=card('arList','№ '+c.num+(c.name?' · '+c.name:'')+'\nОпасность: '+c.lv+'\n'+(c.done?'Характеристики: '+c.text+'\nПодпись архивариуса: '+c.sign:'⏳ Ждёт архивариуса')+'\nСканировал: '+(c.scanner||'—'));
+      if(isRole('Архивариус')){
+        var b=el('button','linkbtn',c.done?'Изменить':'Заполнить');b.type='button';
+        b.onclick=function(){arEdit=c.id;$('arNum').value=c.num;$('arLv').value=c.lv;$('arText').value=c.text||'';$('arSign').value=c.sign||sess.name;$('arForm').scrollIntoView()};
+        d.appendChild(b);
+      }
+    });
+    if(!DATA.creatures.length)card('arList','Документов пока нет.');
+    var sel=$('cePat'),old=sel.value;sel.textContent='';
+    players.forEach(function(p){var o=el('option','',String(p.v.name||'Без имени').slice(0,24));o.value=p.id;sel.appendChild(o)});
+    if(!players.length){var me=el('option','',sess.name);me.value=pid;sel.appendChild(me)}
+    if(old)sel.value=old;
+    var mine=DATA.certs.filter(function(c){return isRole('Сканировщик')||c.patient===pid}).sort(function(a,b){return b.t-a.t});
+    mine.forEach(function(c){card('ceList',c.kind+'\nКому: '+c.patientName+'\n'+c.text+'\nВыписал: '+c.by)});
+    if(!mine.length)card('ceList','Справок пока нет.');
+  }
+  function roleTabs(){
+    var sc=isRole('Сканировщик'),ar=isRole('Архивариус');
+    $('tabs').querySelector('[data-t="scan"]').hidden=!sc;
+    $('tabs').querySelector('[data-t="beings"]').hidden=!(sc||ar);
+    $('scOn').hidden=true;$('scOff').hidden=false;arEdit=null;
+    ['scName','scNum','scMsg','arNum','arText','arMsg','ceText','ceMsg'].forEach(function(i){var n=$(i);if('value' in n)n.value='';else n.textContent=''});
+    $('arSign').value=sess.name;renderExtra();
+  }
+  function sent(p,msg,text){p.then(function(){$(msg).textContent=text},function(){$(msg).textContent='Не удалось сохранить. Проверь правила базы.'})}
+  $('scPlug').addEventListener('click',function(){$('scOff').hidden=true;$('scOn').hidden=false});
+  $('scSend').addEventListener('click',function(){
+    var n=$('scName').value.trim(),num=$('scNum').value.trim();
+    if(!n||!num){$('scMsg').textContent='Напиши существо и номер.';return}
+    sent(put('creatures',{name:n,num:num,lv:$('scLv').value,scanner:sess.name,done:false,text:'',sign:''}),'scMsg','Отправлено архивариусу.');
+    $('scName').value='';$('scNum').value='';
+  });
+  $('arSave').addEventListener('click',function(){
+    var o={num:$('arNum').value.trim(),lv:$('arLv').value,text:$('arText').value.trim(),sign:$('arSign').value.trim(),done:true};
+    if(!o.num||!o.text||!o.sign){$('arMsg').textContent='Заполни номер, характеристики и подпись.';return}
+    var old=DATA.creatures.filter(function(x){return x.id===arEdit})[0];
+    sent(old?upd('creatures',old,o):put('creatures',o),'arMsg','Документ сохранён.');
+    arEdit=null;$('arNum').value='';$('arText').value='';
+  });
+  $('ceSave').addEventListener('click',function(){
+    var p=$('cePat'),t=$('ceText').value.trim();
+    if(!p.value||!t){$('ceMsg').textContent='Выбери игрока и напиши текст.';return}
+    sent(put('certs',{patient:p.value,patientName:p.options[p.selectedIndex].text,kind:$('ceKind').value,text:t,by:sess.name}),'ceMsg','Справка выписана.');
+    $('ceText').value='';
+  });
   function subCols(){
-    ['chat','labs','rx','react'].forEach(function(n){
+    ['chat','labs','rx','react','creatures','certs'].forEach(function(n){
       unsubs.push(db.collection(n).limit(100).onSnapshot(function(snap){
         DATA[n]=snap.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o});
         renderAll();
@@ -1080,7 +1164,7 @@ var FIREBASE_CONFIG = {
     buildCabinetCard();
     applyWrite();
     go(4);window.scrollTo(0,0);
-    showTab('me');selTime=null;bookMsg('');appts=local();renderAppts();
+    showTab('me');roleTabs();selTime=null;bookMsg('');appts=local();renderAppts();
     $('cabinet').classList.toggle('prank',sess.name.toLowerCase()==='кирилл'&&sess.code.trim()==='226');
     $('cabinet').classList.toggle('yel',sess.name.toLowerCase()==='трито'&&sess.code.trim()==='126');
     if(!db&&dbChecked)setRosterNote('Онлайн-список недоступен в этом окне. Кабинет показывает только твой пропуск.');
