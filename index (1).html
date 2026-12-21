@@ -1,0 +1,1159 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Пропуск в лабораторию</title>
+<meta name="claude:search" content="Игра для компании друзей: выбираешь роль в лаборатории, вписываешь имя и трёхзначный код, вставляешь карточку-пропуск в считыватель и получаешь допуск. После допуска открывается личный кабинет: профиль, статус, заметка и общий список всех игроков онлайн. Есть запись к врачу на выбранный день и время и список своих записей, похоже на медицинский сервис записи. Похожа на пропускной терминал или ролевую игру с ролями. Светлый интерфейс, карточка-бейдж, анимация вставки.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap">
+<style>
+/* Layout: одна колонка, пропускной пункт. Шаг 1 — сетка ролей, шаги 2-3 — считыватель с карточкой и форма под ним. */
+:root{
+  --bg:#E3EAED;
+  --grid:#D2DCE1;
+  --panel:#F5F8F9;
+  --card:#FFFFFF;
+  --ink:#10222B;
+  --ink-2:#48606B;
+  --line:#B4C3CA;
+  --accent:#D13A10;
+  --teal:#15706E;
+  --ok:#35D07F;
+  --amber:#F2A81D;
+  --display:'Unbounded','Arial Black',system-ui,sans-serif;
+  --body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{
+  background-color:var(--bg);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  color:var(--ink);
+  font-family:var(--body);
+  font-size:16px;
+  line-height:1.45;
+  padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100%;
+}
+.wrap{max-width:760px;margin:0 auto}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.16em;color:var(--ink-2);text-transform:uppercase}
+.steps{display:flex;gap:6px;list-style:none;margin:14px 0 0;padding:0;flex-wrap:wrap}
+.steps li{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:7px 10px;border:1.5px solid var(--line);border-radius:3px;color:var(--ink-2);background:var(--panel)}
+.steps li.done{color:var(--teal);border-color:var(--teal)}
+.steps li.now{background:var(--ink);border-color:var(--ink);color:#fff}
+
+h1{font:700 clamp(23px,6.2vw,36px)/1.15 var(--display);margin:26px 0 8px;text-wrap:balance;letter-spacing:-.01em}
+.lead{margin:0 0 22px;color:var(--ink-2);max-width:52ch}
+
+/* Роли */
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:640px){.roles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.role{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;background:var(--panel);border:1.5px solid var(--line);border-radius:6px;padding:12px;cursor:pointer;min-width:0;transition:transform .15s,border-color .15s,box-shadow .15s}
+.role:hover{border-color:var(--ink);transform:translateY(-2px);box-shadow:0 4px 0 var(--ink)}
+.role:active{transform:translateY(0);box-shadow:none}
+.chip{width:40px;height:40px;border-radius:3px;background:var(--c);color:#fff;font:700 18px/1 var(--display);display:grid;place-items:center;flex:none}
+.r-name{font-weight:600;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.r-desc{font-size:13px;line-height:1.35;color:var(--ink-2);margin-top:4px}
+
+/* Считыватель */
+.reader{margin:0 auto;width:100%;max-width:400px}
+.window{width:min(100%,340px);margin:0 auto;overflow:hidden;border-radius:10px 10px 0 0}
+.card{
+  --role:#2F5D8C;
+  position:relative;container-type:inline-size;width:100%;aspect-ratio:1.586;
+  background:var(--card);border:1.5px solid var(--ink);border-bottom:0;border-radius:10px 10px 0 0;
+  display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;
+  transition:transform .8s cubic-bezier(.6,.05,.3,1);
+}
+.card.in{transform:translateY(105%)}
+.card-top{background:var(--role);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:2.8cqw 4cqw}
+.card-org{font:500 3.1cqw/1 var(--mono);letter-spacing:.14em}
+.hole{width:9cqw;height:2.4cqw;border-radius:2cqw;background:rgba(0,0,0,.35)}
+.card-body{display:flex;gap:4cqw;padding:3cqw 4cqw 0;align-items:center;min-width:0}
+.avatar{flex:none;width:22cqw;height:22cqw;background:var(--role);color:#fff;font:700 9cqw/1 var(--display);display:grid;place-items:center;border-radius:3px}
+.who{min-width:0;flex:1}
+.c-name{font:700 6.4cqw/1.15 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-role{font:500 4.4cqw/1.2 var(--body);color:var(--ink-2);margin-top:1.4cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-foot{display:flex;align-items:flex-end;gap:4cqw;padding:2cqw 4cqw 4cqw}
+.code-box{display:flex;flex-direction:column;gap:1.4cqw}
+.lbl{font:500 2.9cqw/1 var(--mono);letter-spacing:.14em;color:var(--ink-2)}
+.c-code{font:600 10.5cqw/1 var(--mono);letter-spacing:.06em}
+.barcode{flex:1;height:10.5cqw;min-width:0;display:block}
+.ph{opacity:.32}
+.stamp{position:absolute;right:4cqw;top:11.5cqw;transform:rotate(-8deg);font:600 3.2cqw/1 var(--mono);letter-spacing:.14em;color:var(--accent);border:.5cqw solid var(--accent);padding:1cqw 2cqw;border-radius:.8cqw;background:rgba(255,255,255,.9)}
+.stamp[hidden]{display:none!important}
+
+.plate{background:var(--ink);color:#CFE0E6;border-top:2px solid #000;border-radius:0 0 12px 12px;padding:0 16px 14px}
+.slot{height:10px;width:min(348px,100%);margin:0 auto 12px;background:#000;border-radius:0 0 5px 5px;box-shadow:inset 0 -2px 0 rgba(255,255,255,.08)}
+.panel{display:flex;align-items:center;gap:10px}
+.led{width:12px;height:12px;border-radius:50%;background:var(--amber);opacity:.4;flex:none}
+.readout{font:500 13px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.reader[data-state="reading"] .led{opacity:1;animation:blink .5s steps(2,start) infinite}
+.reader[data-state="granted"] .led{background:var(--ok);opacity:1;box-shadow:0 0 0 4px rgba(53,208,127,.25)}
+@keyframes blink{to{opacity:.2}}
+
+/* Форма */
+.formbox{max-width:400px;margin:22px auto 0}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.field input{font:500 18px/1.2 var(--body);padding:12px 14px;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);width:100%}
+.field input.code{font-family:var(--mono);letter-spacing:.3em;width:9ch;min-width:130px}
+.field input::placeholder{color:#8DA0A9}
+.hint{font-size:13px;color:var(--ink-2)}
+.btn{display:block;width:100%;font-weight:600;font-size:17px;padding:14px 16px;border-radius:4px;border:1.5px solid var(--ink);cursor:pointer;background:var(--panel)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:not(:disabled):hover{filter:brightness(.95)}
+.linkbtn{background:none;border:0;padding:8px 0;margin-top:6px;color:var(--ink-2);font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+.granted{max-width:400px;margin:22px auto 0}
+.granted h2{font:700 20px/1.2 var(--display);margin:0 0 8px;color:var(--teal)}
+.granted p{margin:0 0 18px}
+.actions{display:flex;flex-direction:column;gap:10px}
+
+/* Личный кабинет */
+#cabinet{display:flex;flex-direction:column;gap:16px;max-width:520px;margin:0 auto}
+.cabcard{width:min(100%,340px);margin:0 auto}
+.cabcard .card{border-bottom:1.5px solid var(--ink);border-radius:10px}
+.panel2{background:var(--panel);border:1.5px solid var(--line);border-radius:6px;padding:16px}
+.sect-title{font:700 14px/1.2 var(--display);margin:0 0 12px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.sect-title span{font:500 12px/1 var(--mono);letter-spacing:.1em;color:var(--ink-2)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.seg button{padding:10px 4px;border:1.5px solid var(--line);border-radius:4px;background:#fff;font-size:14px;font-weight:500;cursor:pointer;line-height:1.2}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.seg button:disabled,.noterow input:disabled,.noterow .btn:disabled{opacity:.5;cursor:not-allowed}
+.notebox label{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);display:block;margin-bottom:6px}
+.noterow{display:flex;gap:8px}
+.noterow input{flex:1;min-width:0;font:500 16px/1.2 var(--body);padding:11px 12px;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}
+.noterow .btn{width:auto;padding:11px 14px;font-size:15px}
+#msg{min-height:1.4em;margin:8px 0 0}
+.roster{list-style:none;margin:0;padding:0}
+.roster li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.roster li:first-child{border-top:0}
+.roster li.out{opacity:.55}
+.roster .chip{width:34px;height:34px;font-size:15px}
+.r-main{min-width:0;flex:1}
+.r-top{font-weight:600;overflow-wrap:anywhere}
+.r-sub{font-size:13px;color:var(--ink-2)}
+.r-note{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.r-when{font:500 12px/1.2 var(--mono);color:var(--ink-2);text-align:right;flex:none;max-width:6.5em}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1F9D5C;margin-right:5px}
+.you{font:500 11px/1 var(--mono);letter-spacing:.1em;border:1px solid var(--ink);border-radius:3px;padding:2px 5px;margin-left:6px;vertical-align:middle}
+.actions.row{flex-direction:row}
+.actions.row .btn{flex:1}
+.note-ro{background:#FFF1E8;border:1.5px solid var(--accent);border-radius:6px;padding:12px;font-size:14px}
+#cabinet .linkbtn{align-self:center}
+
+
+/* ===== новый вид ===== */
+:root{--bg:#F2F6FB;--panel:#fff;--field:#fff;--ink:#0F2233;--ink-2:#566B80;--line:#D9E3EE;--accent:#1463E6;--soft:#E6F0FF;--teal:#0B8A6F;
+--display:'Manrope',system-ui,sans-serif;--body:'Manrope',system-ui,sans-serif;--mono:'Manrope',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0D1520;--panel:#16212F;--field:#1C2939;--ink:#EAF1F8;--ink-2:#9DB0C4;--line:#2B3B4F;--soft:#1B3050;--teal:#3FD1AF}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0D1520;--panel:#16212F;--field:#1C2939;--ink:#EAF1F8;--ink-2:#9DB0C4;--line:#2B3B4F;--soft:#1B3050;--teal:#3FD1AF}
+body{background:var(--bg);background-image:none}
+h1{font-weight:800;font-size:clamp(25px,7vw,34px);margin-top:20px}
+.eyebrow{font:800 17px/1 var(--body);letter-spacing:0;text-transform:none;color:var(--accent)}
+.steps li{text-transform:none;letter-spacing:0;border:0;border-radius:20px;background:var(--panel)}
+.steps li.done{background:var(--soft);color:var(--accent)}.steps li.now{background:var(--accent);color:#fff}
+.role,.panel2{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.role:hover{border-color:var(--accent);box-shadow:0 8px 20px rgba(20,99,230,.14)}
+.chip{border-radius:50%;font-weight:800}
+.card{--ink:#0F2233;--ink-2:#566B80;color:var(--ink)}
+.plate{background:#10223A}
+.field label,.notebox label{text-transform:none;letter-spacing:0;font-size:14px;font-weight:700}
+.field input,.noterow input,.btn,.seg button,select{border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.sect-title{font-size:17px;font-weight:800}
+.note-ro{background:var(--soft);border-color:var(--accent);border-radius:14px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--panel);padding:5px;border-radius:16px;border:1px solid var(--line)}
+.tabs button{border:0;background:none;border-radius:12px;padding:10px 4px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:#fff}
+.pane{display:flex;flex-direction:column;gap:16px}
+.docs{display:flex;flex-direction:column;gap:8px}
+.doc{display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);cursor:pointer}
+.doc[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
+.doc b,.appt b{display:block}.doc small,.appt small{color:var(--ink-2);font-size:13px}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.days button{flex:none;width:62px;padding:8px 0;border:1px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);cursor:pointer}
+.days b{display:block;font-size:20px}
+.times{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.times button{padding:10px 0;border:1px solid var(--accent);border-radius:10px;background:none;color:var(--accent);font-weight:700;cursor:pointer}
+.days button[aria-pressed="true"],.times button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.times button:disabled{border-color:var(--line);color:var(--ink-2);text-decoration:line-through;opacity:.5;cursor:not-allowed}
+.appt{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:14px;padding:12px;margin-bottom:8px}
+.appt.old{border-left-color:var(--line);opacity:.65}
+.appt button{margin-top:8px;border:0;background:none;color:#D9364F;font-weight:700;padding:4px 0;cursor:pointer}
+.sub{font-weight:700;margin:16px 0 8px}
+.wards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.cam{position:relative;aspect-ratio:8/5;border-radius:6px;overflow:hidden;border:4px solid #1b1d20;background:#222;color:#fff;font:700 11px/1.2 ui-monospace,Menlo,monospace;text-shadow:0 1px 2px #000}
+.cam svg{display:block;width:100%;height:100%;filter:grayscale(.85) sepia(.18) contrast(1.15) brightness(.92)}
+.cam::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.7));animation:scan .25s steps(3) infinite}
+@keyframes scan{to{background-position:0 3px,0 0}}
+.cam span,.cam em,.cam .ts{position:absolute;z-index:1;font-style:normal}
+.cam span{top:6px;left:8px}.cam em{top:6px;right:8px;color:#FF5A5A;animation:blink 1s steps(2,start) infinite}.cam .ts{bottom:6px;left:8px}
+.mount{display:block;margin:0 auto -2px;width:74px;height:34px}
+.ecg{stroke-dasharray:60 14;animation:ecg 1.4s linear infinite}@keyframes ecg{to{stroke-dashoffset:-74}}
+@media (prefers-reduced-motion:reduce){.cam::after,.cam em,.ecg{animation:none}}
+.ward select{width:100%;padding:10px;margin:8px 0;font:inherit}
+.ward .btn{font-size:15px;padding:10px}
+.panel2 select{width:100%;padding:10px;margin:6px 0;font:inherit;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink)}
+.chatbox{height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.msg{max-width:85%;background:var(--soft);border-radius:14px;padding:8px 12px;align-self:flex-start;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff}
+.msg small{display:block;opacity:.75;font-size:12px}
+.item{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.item .btn{font-size:14px;padding:8px 12px;margin:6px 6px 0 0}
+.ok{color:var(--teal);font-weight:700}
+.rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.rx button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:2px 8px;font-size:14px;cursor:pointer}
+.rx button.mine{border-color:var(--accent);background:var(--soft)}
+:root[data-acc]{--soft:color-mix(in srgb,var(--accent) 16%,var(--panel))}
+.accs{display:flex;gap:12px;flex-wrap:wrap}
+.accs button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.accs button[aria-pressed="true"]{border-color:var(--ink)}
+#cabinet.prank{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='90'><text x='14' y='58' font-family='Arial' font-weight='800' font-size='36' fill='%23d81b60' fill-opacity='.22' transform='rotate(-15 60 45)'>228</text></svg>")}
+#cabinet.prank .side{background:linear-gradient(180deg,#d81b60,#7b1fa2)}
+#cabinet.prank .side button[aria-selected="true"]{color:#8e24aa}
+#cabinet.prank .badges span{background:#a21caf}
+#cabinet.yel .side{background:linear-gradient(180deg,#ffd54f,#f9a825)}
+#cabinet.yel .side button{color:#3b2f00}
+#cabinet.yel .side button[aria-selected="true"]{background:#fff8e1;color:#b26a00}
+#cabinet.yel .badges span{background:#f9a825;color:#3b2f00}
+#cabinet{max-width:760px}
+.lk{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start}
+.side{display:flex;flex-direction:column;gap:4px;background:var(--accent);border-radius:16px;padding:8px 6px;min-height:420px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px)}
+.side button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:#fff;font-size:12px;font-weight:700;padding:10px 2px;border-radius:10px;cursor:pointer}
+.side i{font-style:normal;font-size:20px}
+.side button[aria-selected="true"]{background:#fff;color:#1463E6}
+.main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badges span{background:var(--accent);color:#fff;border-radius:8px;padding:6px 10px;font-weight:700;font-size:13px}
+.main .panel2{padding:12px}
+.main .noterow{flex-direction:column}
+.main .seg{grid-template-columns:1fr}
+.main .times{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}
+.main .actions.row{flex-direction:column}
+#p-me .noterow{border:6px solid var(--accent);border-radius:14px;padding:8px}
+@media (min-width:640px){.lk{grid-template-columns:200px minmax(0,1fr)}.side button{flex-direction:row;gap:10px;font-size:15px;padding:12px}.main .seg{grid-template-columns:repeat(3,1fr)}}
+@media (prefers-reduced-motion:reduce){
+  .card{transition-duration:.01s}
+  .role{transition:none}
+  .reader[data-state="reading"] .led{animation:none}
+}
+</style>
+
+<div class="wrap">
+  <div class="eyebrow">Лаборатория · пропускной пункт</div>
+  <ol class="steps" id="steps">
+    <li data-step="1">1 Роль</li>
+    <li data-step="2">2 Пропуск</li>
+    <li data-step="3">3 Допуск</li>
+    <li data-step="4">4 Кабинет</li>
+  </ol>
+
+  <h1 id="title">Кто ты в лаборатории?</h1>
+  <p class="lead" id="lead">Выбери свою роль на эту игру.</p>
+
+  <section id="roleStep" aria-label="Выбор роли">
+    <div class="roles" id="roles"></div>
+  </section>
+
+  <section id="passStep" hidden aria-label="Пропуск">
+    <div class="reader" id="reader" data-state="idle">
+      <div class="window">
+        <article class="card" id="card">
+          <div class="card-top"><span class="card-org">ЛАБОРАТОРИЯ · ПРОПУСК</span><span class="hole"></span></div>
+          <div class="card-body">
+            <div class="avatar" id="cAvatar">П</div>
+            <div class="who">
+              <div class="c-name" id="cName">Полина</div>
+              <div class="c-role" id="cRole">Роль</div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <div class="code-box"><span class="lbl">КОД</span><span class="c-code" id="cCode">165</span></div>
+            <svg class="barcode" id="cBars" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <span class="stamp" id="stamp">ОБРАЗЕЦ</span>
+        </article>
+      </div>
+      <div class="plate">
+        <div class="slot"></div>
+        <div class="panel"><span class="led"></span><span class="readout" id="readout" aria-live="polite">Жду карточку</span></div>
+      </div>
+    </div>
+
+    <form class="formbox" id="form" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="name">Имя</label>
+        <input id="name" name="name" type="text" maxlength="20" placeholder="Полина" autocapitalize="words" enterkeyhint="next">
+      </div>
+      <div class="field">
+        <label for="code">Код</label>
+        <input id="code" class="code" name="code" type="text" inputmode="numeric" maxlength="3" placeholder="165" enterkeyhint="go">
+        <span class="hint">Три цифры, например 165</span>
+      </div>
+      <button class="btn primary" id="insert" type="submit" disabled>Вставить карточку</button>
+      <button class="linkbtn" id="back" type="button">← Другая роль</button>
+    </form>
+
+    <div class="granted" id="granted" hidden>
+      <h2>Доступ разрешён</h2>
+      <p id="gText"></p>
+      <div class="actions">
+        <button class="btn primary" id="openCab" type="button">Открыть личный кабинет</button>
+        <button class="btn" id="again" type="button">Новая карточка</button>
+        <button class="btn" id="changeRole" type="button">Сменить роль</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="cabinet" hidden aria-label="Личный кабинет">
+    <div class="lk">
+    <nav class="side" id="tabs" aria-label="Меню кабинета">
+      <button type="button" data-t="me" aria-selected="true"><i>🏠</i>Главная</button>
+      <button type="button" data-t="book" aria-selected="false"><i>🩺</i>Запись</button>
+      <button type="button" data-t="mine" aria-selected="false"><i>📋</i>Мои записи</button>
+      <button type="button" data-t="players" aria-selected="false"><i>👥</i>Игроки</button>
+      <button type="button" data-t="wards" aria-selected="false"><i>📹</i>Палаты</button>
+      <button type="button" data-t="rx" aria-selected="false"><i>💊</i>Аптека</button>
+      <button type="button" data-t="labs" aria-selected="false"><i>🧪</i>Анализы</button>
+      <button type="button" data-t="chat" aria-selected="false"><i>💬</i>Чат</button>
+      <button type="button" data-t="set" aria-selected="false"><i>⚙️</i>Настройки</button>
+    </nav>
+    <div class="main">
+    <div class="badges"><span id="bRole"></span><span id="bAppt"></span></div>
+    <div class="pane" id="p-book">
+      <div class="panel2"><h2 class="sect-title">Выбери врача</h2><div class="docs" id="docs"></div></div>
+      <div class="panel2">
+        <h2 class="sect-title">Дата и время</h2>
+        <div class="days" id="days"></div>
+        <div class="times" id="times"></div>
+        <div class="field" style="margin-top:14px"><label for="why">Что беспокоит</label><input id="why" maxlength="60" placeholder="Необязательно, увидят все игроки"></div>
+        <button class="btn primary" id="bookBtn" type="button" disabled>Выбери время</button>
+        <p class="hint" id="bookMsg" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="pane" id="p-mine" hidden><div class="panel2"><h2 class="sect-title">Мои записи</h2><div id="mine"></div></div></div>
+    <div class="pane" id="p-me" hidden>
+    <div class="cabcard" id="cabCard"></div>
+    <div class="note-ro" id="roNote" hidden>У тебя доступ только для просмотра. Чтобы тебя видели в списке, попроси владельца страницы выдать тебе доступ уровня Contributor (участник).</div>
+
+    <div class="panel2">
+      <h2 class="sect-title">Мой статус</h2>
+      <div class="seg" id="seg" role="group" aria-label="Статус">
+        <button type="button" data-s="in" aria-pressed="false">В лаборатории</button>
+        <button type="button" data-s="task" aria-pressed="false">На задании</button>
+        <button type="button" data-s="out" aria-pressed="false">Вышел</button>
+      </div>
+      <form class="notebox" id="noteForm" autocomplete="off">
+        <label for="note">Заметка для всех</label>
+        <div class="noterow">
+          <input id="note" type="text" maxlength="60" placeholder="Например, жду результаты анализов">
+          <button class="btn" id="noteSave" type="submit">Сохранить</button>
+        </div>
+      </form>
+      <p class="hint" id="msg" aria-live="polite"></p>
+    </div>
+
+    </div>
+    <div class="pane" id="p-rx" hidden><div class="panel2" id="rxForm"><h2 class="sect-title">Выписать рецепт</h2><select id="rxPat" aria-label="Пациент"></select><select id="rxMed" aria-label="Лекарство"></select><button class="btn primary" id="rxAdd" type="button">Выписать</button></div><div class="panel2"><h2 class="sect-title">Рецепты</h2><div id="rxList"></div></div></div>
+    <div class="pane" id="p-labs" hidden><div class="panel2" id="labForm"><h2 class="sect-title">Заказать</h2><select id="labKind" aria-label="Что нужно"></select><button class="btn primary" id="labReq" type="button">Заказать</button></div><div class="panel2"><h2 class="sect-title">Анализы и справки</h2><div id="labList"></div></div></div>
+    <div class="pane" id="p-chat" hidden><div class="panel2"><div class="chatbox" id="chatBox"></div><div class="noterow"><input id="chatIn" maxlength="200" placeholder="Сообщение" enterkeyhint="send"><button class="btn primary" id="chatSend" type="button">Отправить</button></div></div></div>
+    <div class="pane" id="p-set" hidden><div class="panel2"><h2 class="sect-title">Тема</h2><div class="seg" id="themeSeg"></div><h2 class="sect-title" style="margin-top:16px">Цвет акцента</h2><div class="accs" id="accSeg"></div></div></div>
+    <div class="pane" id="p-wards" hidden><p class="hint" id="wardMsg" aria-live="polite"></p><div class="wards" id="wards"></div></div>
+    <div class="pane" id="p-players" hidden>
+    <div class="panel2">
+      <h2 class="sect-title">Кто в лаборатории <span id="count"></span></h2>
+      <p class="hint" id="rosterNote">Загружаю список…</p>
+      <ul class="roster" id="roster"></ul>
+    </div>
+
+    </div>
+
+    <div class="actions row">
+      <button class="btn" id="cabRole" type="button">Сменить роль</button>
+      <button class="btn" id="cabOut" type="button">Выйти</button>
+    </div>
+    <button class="linkbtn" id="delProfile" type="button">Удалить мой профиль</button>
+    </div></div>
+  </section>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* СЮДА вставляется конфиг из консоли Firebase */
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDVnhNRS1raLlv1ZcBCXFIbzoctWJMX9rY",
+  authDomain: "lab-game-ab823.firebaseapp.com",
+  projectId: "lab-game-ab823",
+  storageBucket: "lab-game-ab823.firebasestorage.app",
+  messagingSenderId: "404401379403",
+  appId: "1:404401379403:web:781a8d9304e4e1459a95ce"
+};
+
+(function(){
+  if(!FIREBASE_CONFIG||!window.firebase)return;
+  firebase.initializeApp(FIREBASE_CONFIG);
+  var db=firebase.firestore();
+  var col=db.collection('presence'), me=col.doc(), mine=null, subs=[], last=[];
+  function push(){
+    var now=Date.now();
+    var peers=last.filter(function(x){return x.pid&&Math.abs(now-x.t)<150000})
+      .map(function(x){return {presence:{pid:x.pid}}});
+    subs.forEach(function(f){f({peers:peers})});
+  }
+  function beat(){
+    if(mine&&!document.hidden)me.set({pid:mine,t:Date.now()}).catch(function(){});
+    push();
+  }
+  setInterval(beat,60000);
+  document.addEventListener('visibilitychange',beat);
+  window.addEventListener('pagehide',function(){if(mine)me.delete().catch(function(){})});
+  window.addEventListener('pageshow',beat);
+  var room={
+    presence:function(p){mine=p.pid;return mine?me.set({pid:mine,t:Date.now()}):me.delete()},
+    onPeers:function(fn){
+      subs.push(fn);
+      var off=col.onSnapshot(function(s){last=s.docs.map(function(d){return d.data()});push()},function(){});
+      return function(){off();subs=subs.filter(function(f){return f!==fn})};
+    }
+  };
+  window.claude={use:function(n){return Promise.resolve(n==='db'?db:n==='room'?room:null)}};
+})();
+</script>
+<script>
+(function(){
+  var ROLES=[
+    {name:'Менеджер',desc:'Следит за сменой и раздаёт задачи',color:'#2F5D8C'},
+    {name:'Доставщик',desc:'Носит образцы и посылки между отделами',color:'#A35F08'},
+    {name:'Сканировщик',desc:'Сканирует пропуска и образцы на входе',color:'#6B4FA0'},
+    {name:'Архивариус',desc:'Хранит журналы, карты и старые записи',color:'#7A5436'},
+    {name:'Человек',desc:'Обычный человек, ходит по коридорам',color:'#4F6872'},
+    {name:'Пациент',desc:'Ждёт приёма и надеется на лучшее',color:'#23806C'},
+    {name:'Проверщик пациентов',desc:'Проверяет пациентов до приёма',color:'#A93A55'},
+    {name:'Доктор',desc:'Ставит диагнозы и назначает лечение',color:'#1B7494'},
+    {name:'Врач',desc:'Ведёт приём и обходит палаты',color:'#3A7D32'},
+    {name:'Биоинженер',desc:'Работает с образцами и собирает новое',color:'#5C7A0E'}
+  ];
+  var TITLES={
+    1:['Кто ты в лаборатории?','Выбери свою роль на эту игру.'],
+    2:['Вставь карточку пропуска','Впиши имя и свой трёхзначный код. Считыватель проверит карточку.'],
+    3:['Добро пожаловать','Карточка принята.'],
+    4:['Личный кабинет','Запишись к врачу или проверь свои записи.']
+  };
+  var $=function(id){return document.getElementById(id)};
+  var role=null,busy=false,timers=[];
+  var nameIn=$('name'),codeIn=$('code'),card=$('card'),reader=$('reader');
+
+  /* роли */
+  ROLES.forEach(function(r){
+    var b=document.createElement('button');
+    b.type='button';b.className='role';b.style.setProperty('--c',r.color);
+    var chip=document.createElement('span');chip.className='chip';chip.textContent=r.name.charAt(0);
+    var t=document.createElement('span');
+    var n=document.createElement('span');n.className='r-name';n.textContent=r.name;
+    var d=document.createElement('span');d.className='r-desc';d.style.display='block';d.textContent=r.desc;
+    t.appendChild(n);t.appendChild(d);
+    b.appendChild(chip);b.appendChild(t);
+    b.addEventListener('click',function(){pick(r)});
+    $('roles').appendChild(b);
+  });
+
+  /* сохранённые имя и код */
+  try{
+    var saved=JSON.parse(localStorage.getItem('labpass')||'null');
+    if(saved){nameIn.value=saved.name||'';codeIn.value=saved.code||''}
+  }catch(e){}
+
+  function go(step){
+    $('roleStep').hidden=step!==1;
+    $('passStep').hidden=step===1||step===4;
+    $('cabinet').hidden=step!==4;
+    $('form').hidden=step===3;
+    $('granted').hidden=step!==3;
+    Array.prototype.forEach.call($('steps').children,function(li){
+      var s=+li.getAttribute('data-step');
+      li.className=s<step?'done':(s===step?'now':'');
+    });
+    $('title').textContent=TITLES[step][0];
+    $('lead').textContent=TITLES[step][1];
+  }
+
+  function setReader(state,text){
+    reader.setAttribute('data-state',state);
+    $('readout').textContent=text;
+  }
+
+  function bars(seed){
+    var h=2166136261,i;
+    for(i=0;i<seed.length;i++){h^=seed.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+    var x=0,out='';
+    for(i=0;i<46;i++){
+      h=Math.imul(h^(h>>>13),1274126177)>>>0;
+      var w=1+(h%3),g=1+((h>>>5)%2);
+      out+='<rect x="'+x+'" y="0" width="'+w+'" height="10" fill="#10222B"/>';
+      x+=w+g;
+    }
+    var svg=$('cBars');
+    svg.setAttribute('viewBox','0 0 '+x+' 10');
+    svg.innerHTML=out;
+  }
+
+  function updateCard(){
+    var n=nameIn.value.trim(),c=codeIn.value;
+    var showN=n||'Полина',showC=c||'165';
+    $('cName').textContent=showN;
+    $('cName').classList.toggle('ph',!n);
+    $('cCode').textContent=showC;
+    $('cCode').classList.toggle('ph',!c);
+    var words=showN.split(/\s+/).filter(Boolean);
+    var ini=(words[0]?words[0].charAt(0):'')+(words[1]?words[1].charAt(0):'');
+    $('cAvatar').textContent=ini.toUpperCase();
+    $('cAvatar').classList.toggle('ph',!n);
+    $('stamp').hidden=!!(n&&c);
+    bars(showN+showC);
+    $('insert').disabled=!(n&&/^\d{3}$/.test(c));
+  }
+
+  function pick(r){
+    role=r;
+    card.style.setProperty('--role',r.color);
+    $('cRole').textContent=r.name;
+    setReader('idle','Жду карточку');
+    card.classList.remove('in');
+    go(2);updateCard();
+    window.scrollTo(0,0);
+    nameIn.focus({preventScroll:true});
+  }
+
+  nameIn.addEventListener('input',updateCard);
+  codeIn.addEventListener('input',function(){
+    codeIn.value=codeIn.value.replace(/\D/g,'').slice(0,3);
+    updateCard();
+  });
+
+  $('form').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(busy||$('insert').disabled)return;
+    busy=true;
+    nameIn.disabled=codeIn.disabled=$('insert').disabled=true;
+    setReader('reading','Чтение карточки…');
+    card.classList.add('in');
+    timers.push(setTimeout(function(){
+      var n=nameIn.value.trim(),c=codeIn.value;
+      try{localStorage.setItem('labpass',JSON.stringify({name:n,code:c}))}catch(e){}
+      card.classList.remove('in');
+      setReader('granted','Доступ разрешён');
+      $('gText').textContent=n+', ты в лаборатории как '+role.name.toLowerCase()+'. Твой код допуска '+c+'.';
+      go(3);
+      nameIn.disabled=codeIn.disabled=false;
+      busy=false;
+    },2300));
+  });
+
+  $('again').addEventListener('click',function(){
+    setReader('idle','Жду карточку');
+    go(2);updateCard();
+    nameIn.focus({preventScroll:true});nameIn.select();
+  });
+  function toRoles(){
+    timers.forEach(clearTimeout);timers=[];busy=false;
+    nameIn.disabled=codeIn.disabled=false;
+    card.classList.remove('in');
+    setReader('idle','Жду карточку');
+    go(1);window.scrollTo(0,0);
+  }
+  $('changeRole').addEventListener('click',toRoles);
+  $('back').addEventListener('click',toRoles);
+
+  /* ===== личный кабинет ===== */
+  var STATUS={in:'В лаборатории',task:'На задании',out:'Вышел'};
+  var sess=null,pid=null,db=null,room=null,canWrite=true;
+  var unsubs=[],subPid=null,presOn=false,loadT=null,players=[],onlineSet={},enterExtra={},noteDirty=false,q=Promise.resolve();
+
+  function hash(s){
+    var h1=0x811c9dc5,h2=0x9747b28c;
+    for(var i=0;i<s.length;i++){
+      var c=s.charCodeAt(i);
+      h1^=c;h1=Math.imul(h1,16777619)>>>0;
+      h2=Math.imul(h2^c,2654435761)>>>0;h2=(h2^(h2>>>15))>>>0;
+    }
+    return ('00000000'+h1.toString(16)).slice(-8)+('00000000'+h2.toString(16)).slice(-8);
+  }
+  function pidOf(name,code){return 'p_'+hash(name.trim().toLowerCase()+'|'+code)}
+  function roleColor(n){for(var i=0;i<ROLES.length;i++)if(ROLES[i].name===n)return ROLES[i].color;return '#4F6872'}
+  function when(ts){
+    if(typeof ts!=='number')return '';
+    var m=Math.round((Date.now()-ts)/60000);
+    if(m<2)return 'только что';
+    if(m<60)return m+' мин назад';
+    var h=Math.round(m/60);
+    if(h<24)return h+' ч назад';
+    return new Date(ts).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+  }
+  function showMsg(t){
+    var m=$('msg');m.textContent=t;
+    clearTimeout(showMsg.t);
+    showMsg.t=setTimeout(function(){m.textContent=''},3500);
+  }
+  function setRosterNote(t){var n=$('rosterNote');n.textContent=t||'';n.hidden=!t}
+  function applyWrite(){
+    $('roNote').hidden=canWrite;
+    Array.prototype.forEach.call($('seg').children,function(b){b.disabled=!canWrite});
+    $('note').disabled=!canWrite;$('noteSave').disabled=!canWrite;
+  }
+  function queue(fn){q=q.then(fn).catch(function(){});return q}
+
+  function saveProfile(extra){
+    if(!db||!sess||!canWrite)return Promise.resolve(false);
+    var s=sess,id=pid;
+    return queue(function(){
+      var ref=db.doc('players/'+id);
+      return ref.get().then(function(snap){
+        var d={name:s.name,role:s.role.name,lastSeen:Date.now()};
+        if(extra)for(var k in extra)d[k]=extra[k];
+        if(snap.exists)return ref.update(d);
+        if(!d.status)d.status='in';
+        if(d.note===undefined)d.note='';
+        d.joined=Date.now();
+        return ref.set(d);
+      }).then(function(){return true},function(e){
+        if(e&&e.code==='invalid_argument'){canWrite=false;applyWrite()}
+        showMsg('Не удалось сохранить: '+((e&&e.code)||'ошибка')+'.');
+        return false;
+      });
+    });
+  }
+
+  function renderMine(v){
+    var st=v&&v.status;
+    Array.prototype.forEach.call($('seg').children,function(b){
+      b.setAttribute('aria-pressed',String(b.getAttribute('data-s')===st));
+    });
+    var n=$('note');
+    if(v&&!noteDirty&&document.activeElement!==n&&typeof v.note==='string')n.value=v.note.slice(0,60);
+  }
+
+  function renderRoster(){
+    var ul=$('roster');ul.textContent='';
+    var active=0;
+    players.forEach(function(p){
+      var v=p.v;
+      var name=String(v.name||'Без имени').slice(0,24);
+      var rname=String(v.role||'').slice(0,30);
+      var st=STATUS[v.status]?v.status:'in';
+      var note=typeof v.note==='string'?v.note.slice(0,60):'';
+      var isMe=p.id===pid,on=!!onlineSet[p.id];
+      if(st!=='out')active++;
+      var li=document.createElement('li');
+      if(st==='out')li.className='out';
+      var chip=document.createElement('span');
+      chip.className='chip';chip.style.setProperty('--c',roleColor(rname));
+      chip.textContent=name.charAt(0).toUpperCase();
+      var main=document.createElement('div');main.className='r-main';
+      var top=document.createElement('div');top.className='r-top';
+      top.appendChild(document.createTextNode(name));
+      if(isMe){var y=document.createElement('span');y.className='you';y.textContent='ТЫ';top.appendChild(y)}
+      var sub=document.createElement('div');sub.className='r-sub';
+      sub.textContent=(rname?rname+' · ':'')+STATUS[st];
+      main.appendChild(top);main.appendChild(sub);
+      if(note){var nt=document.createElement('div');nt.className='r-note';nt.textContent=note;main.appendChild(nt)}
+      var w=document.createElement('div');w.className='r-when';
+      if(on){var dt=document.createElement('span');dt.className='dot';w.appendChild(dt);w.appendChild(document.createTextNode('онлайн'))}
+      else w.textContent=when(v.lastSeen);
+      li.appendChild(chip);li.appendChild(main);li.appendChild(w);
+      ul.appendChild(li);
+    });
+    $('count').textContent=active?('сейчас '+active):'';
+    setRosterNote(players.length?'':'Пока никого нет. Ты будешь первым.');
+  }
+
+
+  /* ===== записи ===== */
+  var NPC=[{id:'d1',name:'Марина Орлова',spec:'Терапевт',color:'#1B7494'},
+    {id:'d2',name:'Тимур Савин',spec:'Хирург',color:'#6B4FA0'},
+    {id:'d3',name:'Вера Лис',spec:'Педиатр',color:'#A93A55'},
+    {id:'d4',name:'Олег Дым',spec:'Лаборант, анализы',color:'#5C7A0E'}];
+  var appts=[],selDoc=null,selDay=null,selTime=null,booking=false;
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+  function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+  function stamp(day,time){return new Date(day+'T'+time+':00').getTime()}
+  function nice(day){return new Date(day+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'})}
+  function shared(){return !!db&&canWrite}
+  function local(){try{return JSON.parse(localStorage.getItem('labappts')||'[]')}catch(e){return []}}
+  function keep(){try{localStorage.setItem('labappts',JSON.stringify(appts))}catch(e){}}
+  function bookMsg(t){$('bookMsg').textContent=t}
+  function doctors(){
+    var real=players.filter(function(p){return p.id!==pid&&(p.v.role==='Доктор'||p.v.role==='Врач')}).map(function(p){
+      return {id:p.id,name:String(p.v.name||'Без имени').slice(0,24),spec:p.v.role+', игрок',color:roleColor(p.v.role)};
+    });
+    return real.concat(NPC);
+  }
+  function taken(t){return appts.some(function(a){return a.doc===selDoc.id&&a.day===selDay&&a.time===t})}
+  function renderBook(){
+    var list=doctors(),box=$('docs');box.textContent='';
+    if(selDoc&&!list.some(function(d){return d.id===selDoc.id}))selDoc=null;
+    if(!selDoc)selDoc=list[0];
+    list.forEach(function(d){
+      var b=el('button','doc');b.type='button';b.setAttribute('aria-pressed',String(d.id===selDoc.id));
+      var c=el('span','chip',d.name.charAt(0));c.style.setProperty('--c',d.color);
+      var t=el('span');t.appendChild(el('b','',d.name));t.appendChild(el('small','',d.spec));
+      b.appendChild(c);b.appendChild(t);
+      b.onclick=function(){selDoc=d;selTime=null;bookMsg('');renderBook()};
+      box.appendChild(b);
+    });
+    var days=$('days'),scroll=days.scrollLeft;days.textContent='';
+    var all=[];
+    for(var i=0;i<7;i++){var x=new Date();x.setDate(x.getDate()+i);all.push(x)}
+    if(all.map(iso).indexOf(selDay)<0)selDay=iso(all[0]);
+    all.forEach(function(x){
+      var k=iso(x),b=el('button','',x.toLocaleDateString('ru-RU',{weekday:'short'}));b.type='button';
+      b.appendChild(el('b','',x.getDate()));b.setAttribute('aria-pressed',String(k===selDay));
+      b.onclick=function(){selDay=k;selTime=null;bookMsg('');renderBook()};
+      days.appendChild(b);
+    });
+    days.scrollLeft=scroll;
+    var times=$('times');times.textContent='';
+    ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','13:00','14:00','14:30','15:00','16:00'].forEach(function(t){
+      var b=el('button','',t);b.type='button';
+      b.disabled=taken(t)||stamp(selDay,t)<Date.now();
+      if(b.disabled&&selTime===t)selTime=null;
+      b.setAttribute('aria-pressed',String(selTime===t));
+      b.onclick=function(){selTime=t;bookMsg('');renderBook()};
+      times.appendChild(b);
+    });
+    $('bookBtn').disabled=!selTime||booking;
+    $('bookBtn').textContent=selTime?'Записаться на '+selTime:'Выбери время';
+    if(sess&&sess.role.name!=='Человек'){$('bookBtn').disabled=true;$('bookBtn').textContent='Записаться может только «Человек»'}
+  }
+  function apptRow(a,asDoctor){
+    var old=stamp(a.day,a.time)+1800000<Date.now();
+    var d=el('div','appt'+(old?' old':''));
+    d.appendChild(el('b','',nice(a.day)+', '+a.time));
+    d.appendChild(el('div','',asDoctor?'Пациент: '+a.patientName:a.docName+', '+a.spec));
+    if(a.why)d.appendChild(el('small','',a.why));
+    if(!old){
+      var wrap=el('div'),b=el('button','',asDoctor?'Отменить приём':'Отменить запись');b.type='button';
+      var armed=false;
+      b.onclick=function(){
+        if(!armed){armed=true;b.textContent='Точно отменить? Нажми ещё раз';return}
+        cancel(a);
+      };
+      wrap.appendChild(b);d.appendChild(wrap);
+    }
+    return d;
+  }
+  function renderMineList(){
+    var box=$('mine');box.textContent='';
+    var sorted=appts.slice().sort(function(a,b){return stamp(a.day,a.time)-stamp(b.day,b.time)});
+    var mine=sorted.filter(function(a){return a.patient===pid});
+    var toMe=sorted.filter(function(a){return a.doc===pid});
+    $('bRole').textContent=sess.role.name;
+    $('bAppt').textContent='Записей: '+mine.length;
+    if(!mine.length)box.appendChild(el('p','hint','Записей пока нет. Открой вкладку «Запись» и выбери время.'));
+    mine.forEach(function(a){box.appendChild(apptRow(a,false))});
+    if(toMe.length){box.appendChild(el('p','sub','Записаны ко мне'));toMe.forEach(function(a){box.appendChild(apptRow(a,true))})}
+  }
+  function renderAppts(){if(sess){renderBook();renderMineList()}}
+  function cancel(a){
+    if(shared())db.doc('appointments/'+a.id).delete().catch(function(){bookMsg('Не удалось отменить.')});
+    else{appts=appts.filter(function(x){return x.id!==a.id});keep();renderAppts()}
+  }
+  function showTab(t){
+    Array.prototype.forEach.call($('tabs').children,function(b){
+      var k=b.getAttribute('data-t');
+      b.setAttribute('aria-selected',String(k===t));$('p-'+k).hidden=k!==t;
+    });
+  }
+  $('tabs').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(!b)return;var t=b.getAttribute('data-t');showTab(t);if(t==='wards')openWards();if(t==='chat'||t==='labs'||t==='rx')renderAll();if(t==='set')renderSet()});
+  $('bookBtn').addEventListener('click',function(){
+    if(!selTime||booking||!sess||sess.role.name!=='Человек')return;
+    var a={doc:selDoc.id,docName:selDoc.name,spec:selDoc.spec,day:selDay,time:selTime,patient:pid,patientName:sess.name,why:$('why').value.trim().slice(0,60)};
+    var id=a.doc+'_'+a.day+'_'+a.time.replace(':','');
+    booking=true;renderBook();
+    var done=function(msg,ok){booking=false;if(ok){selTime=null;$('why').value=''}renderAppts();bookMsg(msg)};
+    var good='Готово, запись есть во вкладке «Мои записи».';
+    if(!shared()){a.id=id;appts.push(a);keep();done(good,true);return}
+    var ref=db.doc('appointments/'+id);
+    ref.get().then(function(snap){
+      if(snap.exists){done('Это время только что заняли. Выбери другое.');return}
+      return ref.set(a).then(function(){done(good,true)});
+    }).catch(function(){done('Не удалось записаться. Попробуй ещё раз.')});
+  });
+
+  /* ===== настройки темы ===== */
+  var THEMES=[['auto','Как на устройстве'],['light','Светлая'],['dark','Тёмная']],ACCS=[['#1463E6','Синий'],['#0B8A6F','Зелёный'],['#7B3FE4','Фиолетовый'],['#D81B60','Малиновый']];
+  function look(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null}
+  function applyLook(){
+    var th=look('labtheme')||'auto',ac=look('labacc')||ACCS[0][0],r=document.documentElement;
+    if(th==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',th);
+    if(ac===ACCS[0][0]){r.style.removeProperty('--accent');r.removeAttribute('data-acc')}
+    else{r.style.setProperty('--accent',ac);r.setAttribute('data-acc','1')}
+  }
+  function renderSet(){
+    var th=look('labtheme')||'auto',ac=look('labacc')||ACCS[0][0],a=$('themeSeg'),b=$('accSeg');
+    a.textContent='';b.textContent='';
+    THEMES.forEach(function(t){
+      var x=el('button','',t[1]);x.type='button';x.setAttribute('aria-pressed',String(t[0]===th));
+      x.onclick=function(){look('labtheme',t[0]);applyLook();renderSet()};a.appendChild(x);
+    });
+    ACCS.forEach(function(c){
+      var x=el('button');x.type='button';x.style.background=c[0];x.setAttribute('aria-label',c[1]);x.setAttribute('aria-pressed',String(c[0]===ac));
+      x.onclick=function(){look('labacc',c[0]);applyLook();renderSet()};b.appendChild(x);
+    });
+  }
+  applyLook();
+
+  /* ===== аптека, анализы, чат ===== */
+  var DATA={chat:[],labs:[],rx:[],react:[]},DOCS=['Доктор','Врач'],KINDS=['Общий анализ крови','Анализ мочи','Рентген','Справка о здоровье'],MEDS=['Парацетамол','Ибупрофен','Активированный уголь','Витамин C','Сироп от кашля','Пластырь'];
+  function put(n,o){
+    var id=pid+'_'+Date.now();o.t=Date.now();
+    if(shared())return db.doc(n+'/'+id).set(o);
+    o.id=id;DATA[n]=DATA[n].concat([o]);renderAll();return Promise.resolve();
+  }
+  function upd(n,x,patch){
+    if(shared()){var o=Object.assign({},x,patch);delete o.id;return db.doc(n+'/'+x.id).set(o)}
+    Object.assign(x,patch);renderAll();return Promise.resolve();
+  }
+  function hm(t){return new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+  var REACTS=['👀','💀','🥶','☠️','🥀','🌬️','🌪️','⚡','👍','❤️','😂','😮','😢','🔥'],openPick=null;
+  function reactTap(m,e){
+    var id=m.id+'_'+pid,mine=DATA.react.filter(function(x){return x.id===id})[0],o={m:m.id,e:e,u:pid};
+    openPick=null;
+    if(mine&&mine.e===e){
+      if(shared())db.doc('react/'+id).delete();
+      else{DATA.react=DATA.react.filter(function(x){return x.id!==id});renderAll()}
+    }else if(shared())db.doc('react/'+id).set(o);
+    else{DATA.react=DATA.react.filter(function(x){return x.id!==id}).concat([Object.assign({id:id},o)]);renderAll()}
+  }
+  function renderChat(){
+    var b=$('chatBox');if(!b)return;
+    var low=b.scrollHeight-b.scrollTop-b.clientHeight<40,top=b.scrollTop;
+    b.textContent='';
+    DATA.chat.slice().sort(function(a,c){return a.t-c.t}).slice(-50).forEach(function(m){
+      var d=el('div','msg'+(m.from===pid?' me':''));
+      d.appendChild(el('small','',String(m.name||'').slice(0,24)+' · '+hm(m.t)));
+      d.appendChild(el('span','',String(m.text||'').slice(0,200)));
+      var row=el('div','rx'),cnt={},mine=null;
+      DATA.react.forEach(function(x){if(x.m===m.id){cnt[x.e]=(cnt[x.e]||0)+1;if(x.u===pid)mine=x.e}});
+      Object.keys(cnt).forEach(function(e){
+        var c=el('button',e===mine?'mine':'',e+' '+cnt[e]);c.type='button';c.onclick=function(){reactTap(m,e)};row.appendChild(c);
+      });
+      var add=el('button','','☺');add.type='button';add.setAttribute('aria-label','Поставить реакцию');
+      add.onclick=function(){openPick=openPick===m.id?null:m.id;renderChat()};row.appendChild(add);
+      if(openPick===m.id)REACTS.forEach(function(e){var c=el('button','',e);c.type='button';c.onclick=function(){reactTap(m,e)};row.appendChild(c)});
+      d.appendChild(row);b.appendChild(d);
+    });
+    if(!DATA.chat.length)b.appendChild(el('p','hint','Пока тихо. Напиши первым.'));
+    b.scrollTop=low?b.scrollHeight:top;
+  }
+  function renderChatOld(){
+    var b=$('chatBox');if(!b)return;b.textContent='';
+    DATA.chat.slice().sort(function(a,c){return a.t-c.t}).slice(-50).forEach(function(m){
+      var d=el('div','msg'+(m.from===pid?' me':''));
+      d.appendChild(el('small','',String(m.name||'').slice(0,24)+' · '+hm(m.t)));
+      d.appendChild(el('span','',String(m.text||'').slice(0,200)));
+      b.appendChild(d);
+    });
+    if(!DATA.chat.length)b.appendChild(el('p','hint','Пока тихо. Напиши первым.'));
+    b.scrollTop=b.scrollHeight;
+  }
+  function renderLabs(){
+    if(!sess)return;
+    var staff=STAFF.indexOf(sess.role.name)>=0,k=$('labKind');
+    if(!k.options.length)KINDS.forEach(function(t){var o=el('option','',t);o.value=t;k.appendChild(o)});
+    var box=$('labList');box.textContent='';
+    var list=DATA.labs.filter(function(x){return staff||x.patient===pid}).sort(function(a,b){return b.t-a.t}).slice(0,30);
+    if(!list.length)box.appendChild(el('p','hint',staff?'Заказов пока нет.':'Ничего не заказано.'));
+    list.forEach(function(x){
+      var d=el('div','item');
+      d.appendChild(el('b','',x.kind));
+      d.appendChild(el('div','',(staff?String(x.patientName||'').slice(0,24)+', ':'')+hm(x.t)));
+      if(x.st==='done'){var r=el('div','ok','Готово: '+String(x.res||'').slice(0,40));d.appendChild(r)}
+      else{
+        d.appendChild(el('div','','Ждёт результата'));
+        if(staff){
+          (x.kind==='Справка о здоровье'?['Выдана']:['Норма','Есть отклонения']).forEach(function(res){
+            var b=el('button','btn',res);b.type='button';b.onclick=function(){upd('labs',x,{st:'done',res:res})};d.appendChild(b);
+          });
+        }
+      }
+      box.appendChild(d);
+    });
+  }
+  function renderRx(){
+    if(!sess)return;
+    var staff=STAFF.indexOf(sess.role.name)>=0,doc=DOCS.indexOf(sess.role.name)>=0;
+    $('rxForm').hidden=!doc;
+    var pat=$('rxPat'),keep=pat.value;pat.textContent='';
+    players.forEach(function(p){if(p.v.name){var o=el('option','',String(p.v.name).slice(0,24));o.value=p.id;pat.appendChild(o)}});
+    if(keep)pat.value=keep;
+    var med=$('rxMed');if(!med.options.length)MEDS.forEach(function(t){var o=el('option','',t);o.value=t;med.appendChild(o)});
+    var box=$('rxList');box.textContent='';
+    var list=DATA.rx.filter(function(x){return staff||x.patient===pid}).sort(function(a,b){return b.t-a.t}).slice(0,30);
+    if(!list.length)box.appendChild(el('p','hint','Рецептов пока нет.'));
+    list.forEach(function(x){
+      var d=el('div','item');
+      d.appendChild(el('b','',x.med));
+      d.appendChild(el('div','',(staff?String(x.patientName||'').slice(0,24)+', ':'')+'выписал '+String(x.byName||'').slice(0,24)+', '+hm(x.t)));
+      if(x.st==='taken')d.appendChild(el('div','ok','Получено в аптеке'));
+      else if(x.patient===pid){
+        var b=el('button','btn primary','Получить в аптеке');b.type='button';b.onclick=function(){upd('rx',x,{st:'taken'})};d.appendChild(b);
+      }else d.appendChild(el('div','','Ждёт в аптеке'));
+      box.appendChild(d);
+    });
+  }
+  function renderAll(){renderChat();renderLabs();renderRx()}
+  function subCols(){
+    ['chat','labs','rx','react'].forEach(function(n){
+      unsubs.push(db.collection(n).limit(100).onSnapshot(function(snap){
+        DATA[n]=snap.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o});
+        renderAll();
+      },function(){}));
+    });
+  }
+  $('chatSend').addEventListener('click',function(){
+    var t=$('chatIn').value.trim().slice(0,200);if(!t||!sess)return;
+    $('chatIn').value='';put('chat',{from:pid,name:sess.name,text:t});
+  });
+  $('chatIn').addEventListener('keydown',function(e){if(e.key==='Enter')$('chatSend').click()});
+  $('labReq').addEventListener('click',function(){if(sess)put('labs',{kind:$('labKind').value,patient:pid,patientName:sess.name,st:'wait',res:''})});
+  $('rxAdd').addEventListener('click',function(){
+    var p=$('rxPat');if(!sess||!p.value)return;
+    put('rx',{patient:p.value,patientName:p.options[p.selectedIndex].text,med:$('rxMed').value,by:pid,byName:sess.name,st:'new'});
+  });
+
+  /* ===== палаты ===== */
+  var WSTAT=['Стабильно','Под наблюдением','Тяжёлое','Готов к выписке'];
+  var STAFF=['Доктор','Врач','Менеджер','Проверщик пациентов'];
+  var NAMES=['Гриша Чайкин','Соня Ветрова','Марк Пуговкин','Лена Туман','Боря Кнопкин','Ася Морозова','Тима Воробей','Даша Калинкина','Рома Снегирёв','Вика Пирожкова','Денис Тучкин','Мила Вафлина','Лёва Громов','Настя Ручкина','Саша Пузырёв','Ева Лунина','Дима Ключкин','Уля Метель','Ваня Сонин','Карина Тень','Артём Бубликов','Рита Свечкина','Глеб Порогов','Дина Шуршун','Тёма Кетчупов','Смирна Пыль','Фёдор Лампов','Кира Баранкина','Григорий Ночной','Поля Травкина'];
+  var WARD_IDS=[],wards={};
+  for(var wi=1;wi<=12;wi++){WARD_IDS.push('w'+wi);wards['w'+wi]={name:wi%4===0?'':NAMES[wi],st:wi%4}}
+  var wardsIn=null,lastOut='';
+  try{Object.assign(wards,JSON.parse(localStorage.getItem('labwards')||'{}'))}catch(e){}
+  function saveWard(id,w){
+    if(shared()){db.doc('wards/'+id).set(w).catch(function(){$('wardMsg').textContent='Не удалось сохранить.'});return}
+    wards[id]=w;try{localStorage.setItem('labwards',JSON.stringify(wards))}catch(e){}
+    renderWards();
+  }
+  function nextPatient(){
+    var busyNames=Object.keys(wards).map(function(k){return wards[k].name});
+    var real=players.filter(function(p){return p.v.role==='Пациент'&&p.v.status!=='out'}).map(function(p){return String(p.v.name||'').slice(0,24)});
+    var pool=real.concat(NAMES).filter(function(n){return n&&n!==lastOut&&busyNames.indexOf(n)<0});
+    return pool.length?pool[Math.floor(Math.random()*pool.length)]:'Пациент '+(Math.floor(Math.random()*900)+100);
+  }
+  function clock(){var d=new Date();return d.toLocaleDateString('ru-RU')+' '+d.toLocaleTimeString('ru-RU')}
+  setInterval(function(){Array.prototype.forEach.call(document.querySelectorAll('.cam .ts'),function(n){n.textContent=clock()})},1000);
+  function feed(name,st,i){
+    var h=0;for(var k=0;k<name.length;k++)h=(h*31+name.charCodeAt(k))>>>0;
+    var skin=['#f2c9a0','#d9a077','#a8714f','#f6d8bd'][h%4],hair=['#3a2618','#1d1d22','#b5651d','#d9c27a','#8d8d95'][(h>>3)%5],pj=['#6fa8dc','#93c47d','#e6a1b8','#b4a7d6'][(h>>6)%4],style=(h>>9)%3;
+    var s='<svg viewBox="0 0 320 200" role="img" aria-label="Вид палаты">'
+     +'<path d="M0 0h320v200H0z" fill="#c9d3d6"/><path d="M0 122L52 100H270l50 22v78H0z" fill="#8e9a9c"/><path d="M52 0v100L0 122M270 0v100l50 22" stroke="#7b878b" fill="none"/>'
+     +'<path d="M'+(i%2?70:205)+' 18h48v44h-48z" fill="#53708c" stroke="#eee" stroke-width="4"/>'
+     +'<path d="M278 60v112M266 60h24" stroke="#555" stroke-width="3"/><path d="M258 62h16v24h-16z" fill="#e8f4ff"/>'
+     +'<path d="M14 64h52v36H14z" fill="#14201c"/><path class="ecg" d="M18 84h10l4-12 6 20 5-8h19" fill="none" stroke="'+(name?'#4dff9a':'#666')+'" stroke-width="2"/>'
+     +'<path d="M70 78h14v96H70z" fill="#5b6770"/><path d="M82 112h160l26 58H62z" fill="#f4f6f8"/><path d="M62 170h206v12H62zM70 182v16M258 182v16" fill="#5b6770" stroke="#5b6770" stroke-width="6"/>'
+     +'<path d="M98 98q34-12 66 0l-6 26h-54z" fill="#fff" stroke="#aab"/>';
+    if(name){
+      s+='<path d="M102 126q30-18 60 0l8 26H94z" fill="'+pj+'"/><circle cx="132" cy="100" r="23" fill="'+skin+'"/>'
+       +'<path d="'+['M108 100q0-30 24-30t24 30q-10-18-24-16t-24 16','M106 118q-8-50 26-50t26 50l-8-4q4-30-18-30t-18 30','M110 92l6-20 8 8 8-14 9 14 9-8 4 20q-22-12-44 0'][style]+'" fill="'+hair+'"/>'
+       +(st===3?'<path d="M120 100q4-5 8 0M136 100q4-5 8 0M122 110q10 10 20 0"':st===2?'<path d="M120 98l8 4M144 98l-8 4M123 115q9-7 18 0"':'<path d="M120 101h8M136 101h8M126 112h12"')+' fill="none" stroke="#222" stroke-width="2" stroke-linecap="round"/>'
+       +(st===2?'<path d="M113 86h38v7h-38z" fill="#fff"/>':'')
+       +'<path d="M90 138q42-12 88 0l66 2 22 30H68z" fill="#7fa3bd"/><ellipse cx="112" cy="142" rx="9" ry="6" fill="'+skin+'"/>';
+    }
+    return s+'</svg>';
+  }
+  function renderWards(){
+    if(!sess)return;
+    var box=$('wards'),staff=STAFF.indexOf(sess.role.name)>=0;
+    box.textContent='';
+    $('wardMsg').textContent=staff?'':'Ты можешь только смотреть камеры. Статусы меняют доктор, врач, менеджер и проверщик пациентов.';
+    WARD_IDS.forEach(function(id,i){
+      var w=wards[id],name=String(w.name||'').slice(0,24),st=WSTAT[w.st]?w.st:0;
+      var card=el('div','panel2 ward'),cam=el('div','cam');
+      cam.appendChild(el('span','','Камера '+(i+1)+', палата '+(101+i)));
+      cam.appendChild(el('em','','● REC'));
+      cam.appendChild(el('div','ts',clock()));
+      cam.insertAdjacentHTML('afterbegin',feed(name,st,i));
+      card.insertAdjacentHTML('beforeend','<svg class="mount" viewBox="0 0 74 34" aria-hidden="true"><path d="M32 0h10v10H32z" fill="#8b949e"/><path d="M12 10h46l8 16H20z" fill="#dfe4ea" stroke="#56606b"/><circle cx="59" cy="22" r="9" fill="#1b1d20"/><circle cx="59" cy="22" r="4" fill="#3b6ea8"/><circle cx="24" cy="16" r="2.5" fill="#ff3b3b"/></svg>');
+            card.appendChild(cam);
+      card.appendChild(el('p','sub',name||'Палата свободна'));
+      if(name&&!staff)card.appendChild(el('div','hint',WSTAT[st]));
+      if(staff&&name){
+        var sel=el('select');sel.setAttribute('aria-label','Статус пациента');
+        WSTAT.forEach(function(t,n){var o=el('option','',t);o.value=n;sel.appendChild(o)});
+        sel.value=st;
+        sel.onchange=function(){saveWard(id,{name:name,st:+sel.value})};
+        card.appendChild(sel);
+      }
+      if(staff){
+        var b=el('button','btn'+(name?' primary':''),name?'Выписать':'Положить пациента');b.type='button';
+        b.onclick=function(){if(name){lastOut=name;saveWard(id,{name:'',st:0})}else saveWard(id,{name:nextPatient(),st:Math.floor(Math.random()*3)})};
+        card.appendChild(b);
+      }
+      box.appendChild(card);
+    });
+  }
+  function openWards(){
+    renderWards();
+    if(!db||wardsIn===unsubs)return;
+    wardsIn=unsubs;
+    unsubs.push(db.collection('wards').limit(20).onSnapshot(function(snap){
+      snap.docs.forEach(function(d){if(wards[d.id])wards[d.id]=d.data()});
+      renderWards();
+    },function(){$('wardMsg').textContent='Камеры сейчас не отвечают.'}));
+  }
+
+  function startCabinetData(){
+    if(!sess)return;
+    if(!db){appts=local();renderAppts();return}
+    if(subPid===pid)return;
+    stopData();
+    subPid=pid;
+    setRosterNote('Загружаю список…');
+    var done=false;
+    loadT=setTimeout(function(){if(!done)setRosterNote('Список пока не отвечает. Проверь соединение.')},10000);
+    unsubs.push(db.collection('players').orderBy('lastSeen','desc').limit(200).onSnapshot(function(snap){
+      if(!snap.metadata.fromCache){done=true;clearTimeout(loadT)}
+      players=snap.docs.map(function(d){return {id:d.id,v:d.data()||{}}});
+      renderRoster();renderBook();
+      var mine=null;
+      players.forEach(function(p){if(p.id===pid)mine=p.v});
+      renderMine(mine);
+    },function(e){
+      clearTimeout(loadT);
+      setRosterNote('Список недоступен'+(e&&e.code?' ('+e.code+')':'')+'.');
+    }));
+    if(canWrite)unsubs.push(db.collection('appointments').limit(500).onSnapshot(function(snap){
+      appts=snap.docs.map(function(d){var a=Object.assign({},d.data());a.id=d.id;return a})
+        .filter(function(a){return /^\d{4}-\d\d-\d\d$/.test(a.day)&&/^\d\d:\d\d$/.test(a.time)});
+      renderAppts();
+    },function(){bookMsg('Записи сейчас недоступны.')}));
+    else{appts=local();renderAppts()}
+    if(db)subCols();else renderAll();
+    var extra=enterExtra;enterExtra={};
+    saveProfile(extra);
+  }
+
+  function startPresence(){
+    if(!room||!sess||presOn)return;
+    presOn=true;
+    room.presence({pid:pid}).catch(function(){});
+    unsubs.push(room.onPeers(function(ch){
+      var s={};
+      ch.peers.forEach(function(p){
+        var x=p.presence&&p.presence.pid;
+        if(typeof x==='string')s[x]=true;
+      });
+      onlineSet=s;renderRoster();
+    },function(){}));
+  }
+
+  function stopData(){
+    unsubs.forEach(function(f){try{f()}catch(e){}});
+    unsubs=[];clearTimeout(loadT);subPid=null;
+    if(presOn&&room)room.presence({pid:null}).catch(function(){});
+    presOn=false;onlineSet={};
+  }
+
+  function buildCabinetCard(){
+    var host=$('cabCard');host.textContent='';
+    var c=card.cloneNode(true);
+    c.removeAttribute('id');c.classList.remove('in');
+    Array.prototype.forEach.call(c.querySelectorAll('[id]'),function(n){n.removeAttribute('id')});
+    var st=c.querySelector('.stamp');if(st)st.parentNode.removeChild(st);
+    Array.prototype.forEach.call(c.querySelectorAll('.ph'),function(n){n.classList.remove('ph')});
+    host.appendChild(c);
+  }
+
+  function enterCabinet(){
+    sess={name:nameIn.value.trim(),code:codeIn.value,role:role};
+    pid=pidOf(sess.name,sess.code);
+    try{localStorage.setItem('labsession',JSON.stringify({name:sess.name,code:sess.code,role:role.name}))}catch(e){}
+    buildCabinetCard();
+    applyWrite();
+    go(4);window.scrollTo(0,0);
+    showTab('me');selTime=null;bookMsg('');appts=local();renderAppts();
+    $('cabinet').classList.toggle('prank',sess.name.toLowerCase()==='кирилл'&&sess.code.trim()==='226');
+    $('cabinet').classList.toggle('yel',sess.name.toLowerCase()==='трито'&&sess.code.trim()==='126');
+    if(!db&&dbChecked)setRosterNote('Онлайн-список недоступен в этом окне. Кабинет показывает только твой пропуск.');
+    startCabinetData();startPresence();
+  }
+
+  function logout(){
+    stopData();
+    try{localStorage.removeItem('labsession')}catch(e){}
+    sess=null;pid=null;players=[];appts=[];selDoc=null;
+    $('roster').textContent='';
+    go(1);window.scrollTo(0,0);
+  }
+
+  $('openCab').addEventListener('click',function(){enterExtra={status:'in'};enterCabinet()});
+  $('cabRole').addEventListener('click',toRoles);
+  $('cabOut').addEventListener('click',function(){
+    saveProfile({status:'out'}).then(logout);
+  });
+  $('seg').addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('button'):null;
+    if(!b||b.disabled)return;
+    saveProfile({status:b.getAttribute('data-s')});
+  });
+  $('note').addEventListener('input',function(){noteDirty=true});
+  $('noteForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(!canWrite)return;
+    var t=$('note').value.trim().slice(0,60);
+    noteDirty=false;
+    saveProfile({note:t}).then(function(ok){if(ok)showMsg('Заметка сохранена.')});
+  });
+
+  var delArm=false,delT=null;
+  function resetDel(){delArm=false;$('delProfile').textContent='Удалить мой профиль'}
+  $('delProfile').addEventListener('click',function(){
+    if(!delArm){delArm=true;$('delProfile').textContent='Точно удалить? Нажми ещё раз';delT=setTimeout(resetDel,4000);return}
+    clearTimeout(delT);resetDel();
+    var p=(db&&canWrite&&pid)?queue(function(){return db.doc('players/'+pid).delete()}):Promise.resolve();
+    p.then(logout);
+  });
+
+  /* онлайн-возможности: показываем кабинет и без них */
+  var dbChecked=false;
+  if(window.claude&&claude.use){
+    var userP=claude.use('user').catch(function(){return null});
+    var canP=userP.then(function(u){return u?u.can('data.write').catch(function(){return null}):null}).then(function(v){canWrite=v!==false;applyWrite()});
+    claude.use('db').catch(function(){return null}).then(function(x){
+      return canP.then(function(){db=x;dbChecked=true});
+    }).then(function(){
+      if(!sess)return;
+      if(!db)setRosterNote('Онлайн-список недоступен в этом окне. Кабинет показывает только твой пропуск.');
+      else startCabinetData();
+    });
+    claude.use('room').catch(function(){return null}).then(function(x){room=x;if(sess)startPresence()});
+  }else{dbChecked=true}
+
+  go(1);updateCard();
+
+  /* вернуться в кабинет, если вход уже был на этом устройстве */
+  try{
+    var ss=JSON.parse(localStorage.getItem('labsession')||'null');
+    if(ss&&ss.name&&/^\d{3}$/.test(ss.code)){
+      var rr=null;
+      ROLES.forEach(function(x){if(x.name===ss.role)rr=x});
+      if(rr){
+        nameIn.value=ss.name;codeIn.value=ss.code;role=rr;
+        card.style.setProperty('--role',rr.color);$('cRole').textContent=rr.name;
+        updateCard();enterExtra={};enterCabinet();
+      }
+    }
+  }catch(e){}
+})();
+</script>
+
+</body></html>
