@@ -397,7 +397,12 @@ h1{font-weight:800;font-size:clamp(25px,7vw,34px);margin-top:20px}
       <div class="panel2"><h2 class="sect-title">Справки</h2><div id="ceList"></div></div></div>
     <div class="pane" id="p-chat" hidden><div class="panel2"><div class="chatbox" id="chatBox"></div><div class="noterow"><input id="chatIn" maxlength="200" placeholder="Сообщение" enterkeyhint="send"><button class="btn primary" id="chatSend" type="button">Отправить</button></div></div></div>
     <div class="pane" id="p-set" hidden><div class="panel2"><h2 class="sect-title">Тема</h2><div class="seg" id="themeSeg"></div><h2 class="sect-title" style="margin-top:16px">Цвет акцента</h2><div class="accs" id="accSeg"></div></div></div>
-    <div class="pane" id="p-wards" hidden><p class="hint" id="wardMsg" aria-live="polite"></p><div class="wards" id="wards"></div></div>
+    <div class="pane" id="p-wards" hidden><div class="panel2 xf" id="liePanel" hidden><h2 class="sect-title">Лечь в палату</h2>
+      <label>Моё состояние<select id="lieSt"></select></label>
+      <button type="button" class="btn primary" id="lieBtn">Лечь в палату</button>
+      <button type="button" class="linkbtn" id="lieOut" hidden>Попроситься на выписку</button>
+      <p class="hint" id="lieMsg" role="status"></p></div>
+      <p class="hint" id="wardMsg" aria-live="polite"></p><div class="wards" id="wards"></div></div>
     <div class="pane" id="p-players" hidden>
     <div class="panel2">
       <h2 class="sect-title">Кто в лаборатории <span id="count"></span></h2>
@@ -1061,6 +1066,7 @@ var FIREBASE_CONFIG = {
   }
   function renderWards(){
     if(!sess)return;
+    renderLie();
     var box=$('wards'),staff=STAFF.indexOf(sess.role.name)>=0;
     box.textContent='';
     $('wardMsg').textContent=staff?'':'Ты можешь только смотреть камеры. Статусы меняют доктор, врач, менеджер и проверщик пациентов.';
@@ -1079,17 +1085,61 @@ var FIREBASE_CONFIG = {
         var sel=el('select');sel.setAttribute('aria-label','Статус пациента');
         WSTAT.forEach(function(t,n){var o=el('option','',t);o.value=n;sel.appendChild(o)});
         sel.value=st;
-        sel.onchange=function(){saveWard(id,{name:name,st:+sel.value})};
+        sel.onchange=function(){saveWard(id,{name:name,st:+sel.value,pid:w.pid||'',out:!!w.out})};
         card.appendChild(sel);
       }
-      if(staff){
-        var b=el('button','btn'+(name?' primary':''),name?'Выписать':'Положить пациента');b.type='button';
+      var real=!!(name&&w.pid),doc=DOCS.indexOf(sess.role.name)>=0;
+      if(real&&w.out)card.appendChild(el('p','hint','🔔 Просит выписку. Нужен доктор.'));
+      if(real&&doc&&w.out){
+        var no=el('button','linkbtn','Отказать');no.type='button';
+        no.onclick=function(){saveWard(id,{name:name,st:st,pid:w.pid,out:false})};
+        card.appendChild(no);
+      }
+      if(staff&&(!real||doc)){
+        var b=el('button','btn'+(name?' primary':''),name?(real&&w.out?'Подтвердить выписку':'Выписать'):'Положить пациента');b.type='button';
         b.onclick=function(){if(name){lastOut=name;saveWard(id,{name:'',st:0})}else saveWard(id,{name:nextPatient(),st:Math.floor(Math.random()*3)})};
         card.appendChild(b);
       }
       box.appendChild(card);
     });
   }
+  function myWard(){
+    return WARD_IDS.filter(function(k){var w=wards[k];return w.pid===pid||w.name===sess.name})[0];
+  }
+  function renderLie(){
+    if(!sess)return;
+    var on=sess.role.name==='Пациент';$('liePanel').hidden=!on;if(!on)return;
+    var sel=$('lieSt');
+    if(!sel.options.length)WSTAT.forEach(function(t,n){var o=el('option','',t);o.value=n;sel.appendChild(o)});
+    var id=myWard();
+    $('lieBtn').textContent=id?'Изменить состояние':'Лечь в палату';
+    $('lieOut').hidden=!id;
+    $('lieOut').textContent=id&&wards[id].out?'Ждём доктора…':'Попроситься на выписку';
+    $('lieOut').disabled=!!(id&&wards[id].out);
+    $('lieMsg').textContent=id?'Ты в палате '+(101+WARD_IDS.indexOf(id))+': '+WSTAT[wards[id].st||0]+'.':'';
+  }
+  function freshWards(){
+    if(!shared())return Promise.resolve();
+    return db.collection('wards').limit(20).get().then(function(snap){
+      snap.docs.forEach(function(d){if(wards[d.id])wards[d.id]=d.data()});
+    });
+  }
+  function lieFail(){$('lieMsg').textContent='Не получилось. Проверь интернет и попробуй ещё раз.'}
+  $('lieBtn').addEventListener('click',function(){
+    if(!sess||sess.role.name!=='Пациент')return;
+    var st=+$('lieSt').value;
+    freshWards().then(function(){
+      var id=myWard()
+        ||WARD_IDS.filter(function(k){return !wards[k].name})[0]
+        ||WARD_IDS.filter(function(k){return !wards[k].pid&&NAMES.indexOf(wards[k].name)>=0})[0];
+      if(!id){$('lieMsg').textContent='Свободных палат нет.';return}
+      saveWard(id,{name:sess.name.slice(0,24),st:st,pid:pid,out:!!wards[id].out&&wards[id].pid===pid});
+    }).catch(lieFail);
+  });
+  $('lieOut').addEventListener('click',function(){
+    if(!sess)return;
+    freshWards().then(function(){var id=myWard();if(id)saveWard(id,{name:wards[id].name,st:wards[id].st||0,pid:pid,out:true})}).catch(lieFail);
+  });
   function openWards(){
     renderWards();
     if(!db||wardsIn===unsubs)return;
